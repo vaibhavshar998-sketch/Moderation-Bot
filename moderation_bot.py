@@ -8,7 +8,17 @@ import json
 # =======================================================
 # 🔧 CONFIGURATION
 # =======================================================
-TOKEN =  "MTQxMjk4MTQ3NDk2NTMyNzk5Mg.GqZ-dh.AsFw__XM0G7lrwjtDIv7SXntYiBcRcltcuTjcs"  # ⚠️ Replace this with your actual token
+# Token will be loaded from environment variable BOT_TOKEN or config.json
+TOKEN = os.getenv("BOT_TOKEN")
+
+if not TOKEN and os.path.exists("config.json"):
+    with open("config.json", "r") as f:
+        config = json.load(f)
+        TOKEN = config.get("TOKEN")
+
+if not TOKEN:
+    raise ValueError("❌ Bot token not found. Add it to config.json or as BOT_TOKEN in Render environment.")
+
 OWNER_USERNAME = "vaibhav_sharm"  # Your Discord username (without tag)
 
 # =======================================================
@@ -25,8 +35,7 @@ def get_prefix(bot, message):
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix=get_prefix, intents=intents, help_command=None)
 
-user_warns = {}  # ⚠️ Warn tracking (stored in memory)
-
+user_warns = {}  # Warn tracking (in memory)
 
 # =======================================================
 # 🚀 EVENTS
@@ -34,18 +43,14 @@ user_warns = {}  # ⚠️ Warn tracking (stored in memory)
 @bot.event
 async def on_ready():
     print(f"✅ Logged in as {bot.user} (ID: {bot.user.id})")
-
-    # Status and activity
     await bot.change_presence(
         status=discord.Status.do_not_disturb,
         activity=discord.Activity(
             type=discord.ActivityType.playing,
             name="Vaibhav 😎 | Ready to moderate servers"
-        )
+        ),
     )
-
     print("✅ Bot is ready and online!")
-
 
 @bot.event
 async def on_guild_join(guild):
@@ -55,7 +60,6 @@ async def on_guild_join(guild):
     with open("prefixes.json", "w") as f:
         json.dump(prefixes, f, indent=4)
 
-
 @bot.event
 async def on_guild_remove(guild):
     with open("prefixes.json", "r") as f:
@@ -64,9 +68,8 @@ async def on_guild_remove(guild):
     with open("prefixes.json", "w") as f:
         json.dump(prefixes, f, indent=4)
 
-
 # =======================================================
-# 📩 Helper: Notify Owner via DM
+# 📩 Notify Owner via DM
 # =======================================================
 async def notify_owner(bot, msg):
     owner = discord.utils.get(bot.users, name=OWNER_USERNAME)
@@ -78,7 +81,6 @@ async def notify_owner(bot, msg):
     else:
         print("⚠️ Owner not found in cache.")
 
-
 # =======================================================
 # ⚙️ PREFIX COMMANDS
 # =======================================================
@@ -88,7 +90,6 @@ async def prefix(ctx):
         prefixes = json.load(f)
     pre = prefixes.get(str(ctx.guild.id), "&")
     await ctx.send(f"🔹 Current prefix for **{ctx.guild.name}** is `{pre}`")
-
 
 @bot.command()
 @commands.has_permissions(administrator=True)
@@ -101,7 +102,6 @@ async def prefixset(ctx, new_prefix: str):
     await ctx.send(f"✅ Prefix changed to `{new_prefix}` for **{ctx.guild.name}**!")
     await notify_owner(bot, f"🛠️ {ctx.author} changed prefix in {ctx.guild.name} to `{new_prefix}`")
 
-
 # =======================================================
 # 🔨 MODERATION COMMANDS
 # =======================================================
@@ -112,14 +112,12 @@ async def kick(ctx, member: discord.Member, *, reason="No reason provided"):
     await ctx.send(f"👢 {member.mention} has been kicked! Reason: {reason}")
     await notify_owner(bot, f"⚠️ {ctx.author} kicked {member} | Reason: {reason}")
 
-
 @bot.command()
 @commands.has_permissions(ban_members=True)
 async def ban(ctx, member: discord.Member, *, reason="No reason provided"):
     await member.ban(reason=reason)
     await ctx.send(f"🔨 {member.mention} has been banned! Reason: {reason}")
     await notify_owner(bot, f"🚫 {ctx.author} banned {member} | Reason: {reason}")
-
 
 @bot.command()
 @commands.has_permissions(ban_members=True)
@@ -134,7 +132,6 @@ async def unban(ctx, *, user_name):
             return
     await ctx.send("⚠️ User not found in ban list.")
 
-
 @bot.command()
 @commands.has_permissions(moderate_members=True)
 async def timeout(ctx, member: discord.Member, minutes: int = 5, *, reason="No reason provided"):
@@ -146,14 +143,12 @@ async def timeout(ctx, member: discord.Member, minutes: int = 5, *, reason="No r
     except Exception as e:
         await ctx.send(f"⚠️ Failed to timeout user: {e}")
 
-
 @bot.command()
 @commands.has_permissions(moderate_members=True)
 async def untimeout(ctx, member: discord.Member):
     await member.timeout(None)
     await ctx.send(f"🔊 {member.mention} has been unmuted (timeout removed).")
     await notify_owner(bot, f"🔈 {ctx.author} removed timeout for {member}")
-
 
 # =======================================================
 # ⚠️ WARN SYSTEM
@@ -172,7 +167,6 @@ async def warn(ctx, member: discord.Member, *, reason="No reason provided"):
         await notify_owner(bot, f"🚨 {member} auto-kicked (3 warns reached)")
         user_warns.pop(member.id)
 
-
 @bot.command()
 @commands.has_permissions(kick_members=True)
 async def removewarn(ctx, member: discord.Member):
@@ -183,7 +177,6 @@ async def removewarn(ctx, member: discord.Member):
     else:
         await ctx.send(f"ℹ️ {member.mention} has no warnings.")
 
-
 # =======================================================
 # 💬 HELP COMMAND
 # =======================================================
@@ -192,7 +185,7 @@ async def help(ctx):
     embed = discord.Embed(
         title="🛠️ High-End Moderation Bot Commands",
         description="Made with ❤️ by Vaibhav Sharma",
-        color=discord.Color.red()
+        color=discord.Color.red(),
     )
     embed.add_field(name="👮 Moderation", value="`&kick`, `&ban`, `&unban`, `&timeout`, `&untimeout`", inline=False)
     embed.add_field(name="⚠️ Warnings", value="`&warn`, `&removewarn`", inline=False)
@@ -200,7 +193,6 @@ async def help(ctx):
     embed.add_field(name="💡 Info", value="This bot is always ready to keep your server safe 😎", inline=False)
     embed.set_footer(text="Made by Vaibhav Sharma | Stay Safe 💫")
     await ctx.send(embed=embed)
-
 
 # =======================================================
 # 🚀 RUN BOT
